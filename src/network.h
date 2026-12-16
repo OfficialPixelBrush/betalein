@@ -67,7 +67,7 @@ struct Network {
     bool Receive() {
         if (clientSocket < 0)
             return false;
-        char buffer[1025] = {};
+        char buffer[4096 + 1] = {};
         ssize_t receivedBytes = recv(
             clientSocket,
             buffer,
@@ -76,7 +76,11 @@ struct Network {
         );
         if (receivedBytes <= 0)
             return false;
-        std::cout << "Data from server: " << buffer << std::endl;
+        std::cout << "Data from server:\n";
+        std::cout << std::hex;
+        for (int i = 0; i < receivedBytes; i++) {
+            std::cout << i << ": " << int(buffer[i]) << "\n";
+        }
         return true;
     }
 };
