@@ -12,10 +12,13 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <unistd.h>
+#include <queue>
 #include <iostream>
+#include <memory>
 
 struct Network {
     int clientSocket = -1;
+    std::queue<uint8_t> receiveBuffer;
 
     bool Connect(int _ip, short _port) {
         clientSocket = socket(AF_INET, SOCK_STREAM, 0);
@@ -81,6 +84,23 @@ struct Network {
         for (int i = 0; i < receivedBytes; i++) {
             std::cout << i << ": " << int(buffer[i]) << "\n";
         }
+        receiveBuffer.push_range(std::ranges::subrange(buffer, buffer + receivedBytes));
         return true;
+    }
+
+    std::unique_ptr<BasePacket> ParseLatestPacket() {
+        uint8_t packetId = receiveBuffer.front();
+        receiveBuffer.pop();
+
+        switch (packetId) {
+            case 0:
+                return std::make_unique<KeepAlive>()->Parse();
+            case 1:
+                return std::make_unique<Login>()->Parse();
+            case 2:
+                return std::make_unique<PreLogin>()->Parse();
+            default:
+                return nullptr;
+        }
     }
 };
