@@ -12,9 +12,10 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <unistd.h>
+#include <iostream>
 
 struct Network {
-    int clientSocket;
+    int clientSocket = -1;
 
     bool Connect(int _ip, short _port) {
         clientSocket = socket(AF_INET, SOCK_STREAM, 0);
@@ -24,33 +25,39 @@ struct Network {
         addr.sin_family = AF_INET;
         addr.sin_port = htons(_port);
         addr.sin_addr.s_addr = htonl(_ip);
+        if (connect(clientSocket, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) < 0) {
+            close(clientSocket);
+            clientSocket = -1;
+            return false;
+        }
         return true;
     }
 
     bool Disconnect() {
+        if (clientSocket < 0)
+            return false;
         close(clientSocket);
+        clientSocket = -1;
         return true;
     }
 
     template<typename T>
     bool Send(const T& packet) {
+        if (clientSocket < 0)
+            return false;
         PacketWriter writer;
-
         packet.Serialize(writer);
 
         size_t sent = 0;
-
         while (sent < writer.buffer.size()) {
             ssize_t result = send(
                 clientSocket,
                 writer.buffer.data() + sent,
                 writer.buffer.size() - sent,
-                0
+                MSG_NOSIGNAL
             );
-
             if (result <= 0)
                 return false;
-
             sent += result;
         }
 
@@ -58,9 +65,18 @@ struct Network {
     }
 
     bool Receive() {
-        char buffer[1024] = { 0 };
-        ssize_t receivedBytes = recv(clientSocket, buffer, sizeof(buffer), 0) > 0;
+        if (clientSocket < 0)
+            return false;
+        char buffer[1025] = {};
+        ssize_t receivedBytes = recv(
+            clientSocket,
+            buffer,
+            sizeof(buffer) - 1,
+            0
+        );
+        if (receivedBytes <= 0)
+            return false;
         std::cout << "Data from server: " << buffer << std::endl;
-        return receivedBytes > 0;
+        return true;
     }
 };
