@@ -12,7 +12,7 @@ int main() {
     std::cout << "Started!\n";
     Client client;
     client.SetUsername(u"Player");
-    if (!client.Connect(INADDR_ANY, 25565)) {
+    if (!client.Connect(INADDR_LOOPBACK, 25565)) {
         std::cout << "Failed to connect!\n";
         return 1;
     }
